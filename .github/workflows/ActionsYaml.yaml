@@ -37,15 +37,35 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Login to Docker Hub
-        run: |
-          echo "${{ secrets.DOCKERTOKEN }}" | docker login -u "${{ secrets.DOCKERUSERNAME }}" --password-stdin
-
       - name: Build Docker image
         run: |
-          docker build -t ${{ secrets.DOCKERUSERNAME }}/fastapi-app:v0.1 -t ${{ secrets.DOCKERUSERNAME }}/fastapi-app:latest .
+          docker build -t fastapi-app:v0.1 -t fastapi-app:latest .
+
+      - name: Warn when Docker Hub credentials are not configured
+        if: ${{ secrets.DOCKERUSERNAME == '' || secrets.DOCKERTOKEN == '' }}
+        run: |
+          echo "::warning::Docker image built successfully, but publishing was skipped. Add DOCKERUSERNAME and DOCKERTOKEN under Settings > Secrets and variables > Actions to enable Docker Hub publishing."
+
+      - name: Login to Docker Hub
+        if: ${{ secrets.DOCKERUSERNAME != '' && secrets.DOCKERTOKEN != '' }}
+        env:
+          DOCKERUSERNAME: ${{ secrets.DOCKERUSERNAME }}
+          DOCKERTOKEN: ${{ secrets.DOCKERTOKEN }}
+        run: |
+          echo "$DOCKERTOKEN" | docker login -u "$DOCKERUSERNAME" --password-stdin
+
+      - name: Tag Docker image for Docker Hub
+        if: ${{ secrets.DOCKERUSERNAME != '' && secrets.DOCKERTOKEN != '' }}
+        env:
+          DOCKERUSERNAME: ${{ secrets.DOCKERUSERNAME }}
+        run: |
+          docker tag fastapi-app:v0.1 "$DOCKERUSERNAME/fastapi-app:v0.1"
+          docker tag fastapi-app:latest "$DOCKERUSERNAME/fastapi-app:latest"
 
       - name: Push Docker image
+        if: ${{ secrets.DOCKERUSERNAME != '' && secrets.DOCKERTOKEN != '' }}
+        env:
+          DOCKERUSERNAME: ${{ secrets.DOCKERUSERNAME }}
         run: |
-          docker push ${{ secrets.DOCKERUSERNAME }}/fastapi-app:v0.1
-          docker push ${{ secrets.DOCKERUSERNAME }}/fastapi-app:latest
+          docker push "$DOCKERUSERNAME/fastapi-app:v0.1"
+          docker push "$DOCKERUSERNAME/fastapi-app:latest"
